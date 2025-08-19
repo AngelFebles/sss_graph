@@ -1,5 +1,22 @@
+const XLSX = require('xlsx');
 
+/**
+ * Class representing the cost-of-living depending of family size.
+ */
 class CostOfLivingSituation {
+    /**
+     * Create a new CostOfLivingSituation.
+     * @constructor
+     * @param {string} coefficient_path - Path to the coefficients Excel file.
+     * @param {string[]} sheet_names - Names of the sheets in the Excel files.
+     * @param {string[]} age_categories - IDs of HTML elements for each age category.
+     * @param {string} food_path - Path to the food costs Excel file.
+     * @param {string[]} food_plans - Available food plan names.
+     * @param {string} housing_path - Path to the housing costs Excel file.
+     * @param {string[]} housing_plans - Available housing plan types.
+     */
+
+
     constructor(
         coefficient_path,
         sheet_names,
@@ -23,6 +40,12 @@ class CostOfLivingSituation {
         this.family_cost = {};   
     }
 
+
+     /**
+     * Reads the first sheet of an Excel workbook and returns it as JSON.
+     * @param {string} workbook_path - Path to the Excel workbook.
+     * @returns {Promise<Object[]>} Array of row objects from the first sheet.
+     */
     async read_first_sheet(workbook_path) {
         const response = await fetch(workbook_path);
         const arrayBuffer = await response.arrayBuffer();
@@ -33,9 +56,15 @@ class CostOfLivingSituation {
 
         // console.log(workbook)
         // console.log(XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]))
-        return XLSX.utils.sheet_to_json(workbook.Sheets[0], {header:1});
+        return XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
     }
 
+
+    /**
+     * Retrieves user input values from the DOM and updates instance variables.
+     * Also reads coefficients from the Excel files.
+     * @returns {Promise<void>}
+     */
     async get_values() {
 
         this.folks = this.age_categories.map(
@@ -47,15 +76,22 @@ class CostOfLivingSituation {
 
         this.food_plan = document.getElementById('food_plan').value;
 
+        // console.log( await this.read_coefficients())
 
         await this.read_coefficients();
     }
 
+
+    
+    /**
+     * Reads coefficients from the Excel file and calculates family costs.
+     * @returns {Promise<void>}
+     */
     async read_coefficients() {
         const sheetData = await this.read_first_sheet(this.coefficient_path);
         // console.log(sheetData[1])
 
-        console.log((typeof sheetData))
+        // console.log((typeof sheetData))
 
         // this.family_cost = new Map();
         // let cost_by_size ;
@@ -96,6 +132,11 @@ class CostOfLivingSituation {
         // console.log(this.family_cost)
     }
 
+
+    /**
+     * Reads food plan costs from the Excel file and calculates total food cost.
+     * @returns {Promise<number>} Total food cost for the family.
+     */
     async read_food_plans() {
         const food_plans_sheetData = await this.read_first_sheet(this.food_path);
 
@@ -131,6 +172,10 @@ class CostOfLivingSituation {
         return total
     }
 
+    /**
+     * Reads housing plan cost from the Excel file.
+     * @returns {Promise<number>} Cost of the selected housing type.
+     */
     async read_housing_plans() {
         const housing_plans_sheetData = await this.read_first_sheet(this.housing_path);
 
@@ -145,12 +190,16 @@ class CostOfLivingSituation {
         // let housing_row = this.housing_plans.indexOf(this.housing_type) + 1;
         // let housing_cost = housing_plans_sheetData[housing_row][2];
 
-        // console.log(housing_cost)
+        // console.log(cost)
 
         return cost;
     }
     
 
+    /**
+     * Calculates all costs and renders results to the DOM and chart.
+     * @returns {Promise<void>}
+     */
     async render() {
         await this.get_values()
         // console.log("AAA")
@@ -158,7 +207,7 @@ class CostOfLivingSituation {
 
         const total_monthly_cost = Object.values(this.family_cost).reduce((sum, val) => sum + Number(val), 0);
 
-        console.log(total_monthly_cost);
+        // console.log(this.family_cost);
 
       
         (document.getElementById('yearly_cost_div').innerHTML = ((total_monthly_cost * 12)).toFixed(2)).toLocaleString('en');
@@ -195,6 +244,10 @@ class CostOfLivingSituation {
     // readCoefficients()    
 }
 
+
+/**
+ * Instance of CostOfLivingSituation used globally.
+ */
 let sitch = new CostOfLivingSituation(
     "data/coefficients.xlsx",
     [
@@ -227,7 +280,20 @@ let sitch = new CostOfLivingSituation(
     ]
 );
 
+
+/**
+ * Generate and render the cost table.
+ * @returns {Promise<void>}
+ */
 async function make_table() {
+
     await sitch.render();
 
 }
+
+
+// Export for Node/Jest or assign to window for browser
+module.exports = {
+    make_table,
+    CostOfLivingSituation
+};
